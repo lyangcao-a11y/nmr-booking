@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>核磁仪器预约系统 (LeanCloud版)</title>
+    <style>
+        /* --- 样式保持不变 --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
+        }
+
+        /* 顶部导航 */
+        .top-bar {
+            background: #fff;
+            padding: 15px 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .top-bar h1 {
+            font-size: 18px;
+            color: #2c3e50;
+        }
+
+        .btn-primary {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+
+        .btn-danger {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* 日历区域 */
+        #calendar {
+            background: #fff;
+            margin: 0 20px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #fafafa;
+        }
+
+        .week-nav button {
+            background: none;
+            border: 1px solid #ddd;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .week-nav button:hover {
+            background: #eee;
+        }
+
+        #week-display {
+            font-weight: bold;
+            margin: 0 15px;
+        }
+
+        /* 表格样式 */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+
+        th {
+            background: #f8f9fa;
+            padding: 12px 8px;
+            font-weight: 600;
+            color: #555;
+            border-bottom: 2px solid #eee;
+            border-right: 1px solid #eee;
+            font-size: 14px;
+        }
+
+        td {
+            border: 1px solid #eee;
+            height: 45px;
+            text-align: center;
+            vertical-align: middle;
+            position: relative;
+            transition: background 0.1s;
+            padding: 2px;
+        }
+
+        /* 状态颜色 */
+        td.disabled {
+            background-color: #f9f9f9;
+            cursor: not-allowed;
+            color: #ccc;
+        }
+
+        td.selected {
+            background-color: #e8f5e9;
+            cursor: pointer;
+        }
+
+        /* 绿色：可预约 */
+        td.selected:hover {
+            background-color: #c8e6c9;
+        }
+
+        .sample-count {
+            font-size: 11px;
+            color: #2e7d32;
+            background: #e8f5e9;
+            border: 1px solid #a5d6a7;
+            padding: 1px 4px;
+            border-radius: 3px;
+            display: inline-block;
+            pointer-events: none;
+        }
+
+        /* 弹窗通用样式 */
+        .form-container {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            width: 400px;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 999;
+        }
+
+        .form-container h3 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            display: inline-block;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .form-container input,
+        .form-container select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .form-actions {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .form-actions button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .btn-submit {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-cancel {
+            background: #95a5a6;
+            color: white;
+        }
+
+        /* 列表区域 */
+        .windows-list {
+            margin-top: 15px;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .window-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            background: #f8f9fa;
+            margin-bottom: 5px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        /* 预约信息汇总表 */
+        .summary-section {
+            margin: 20px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .sample-info-table th {
+            background: #edf2f7;
+        }
+
+        .sample-info-table td {
+            font-size: 13px;
+            padding: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="top-bar">
+        <h1>核磁仪器预约系统 (LeanCloud版)</h1>
+        <button class="btn-primary" onclick="openTimeSetupForm()">⚙️ 设置可送样时间段 (管理员)</button>
+    </div>
+
+    <div id="calendar">
+        <div class="header">
+            <div class="week-nav">
+                <button onclick="changeWeek(-1)">← 上一周</button>
+                <span id="week-display">加载中...</span>
+                <button onclick="changeWeek(1)">下一周 →</button>
+            </div>
+            <button class="btn-primary" style="background:#27ae60;" onclick="openExportForm()">📥 导出Excel</button>
+        </div>
+
+        <div class="table-container">
+            <table id="schedule-table">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">时间</th>
+                        <th id="day1"></th>
+                        <th id="day2"></th>
+                        <th id="day3"></th>
+                        <th id="day4"></th>
+                        <th id="day5"></th>
+                        <th id="day6"></th>
+                        <th id="day7"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="summary-section">
+        <h3>📋 本周预约汇总</h3>
+        <table class="sample-info-table">
+            <thead>
+                <tr>
+                    <th>样品名称</th>
+                    <th>氘代溶剂</th>
+                    <th>实验类型</th>
+                    <th>预约人</th>
+                    <th>时间段</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="sample-info-body"></tbody>
+        </table>
+    </div>
+
+    <div id="overlay" class="modal-overlay" onclick="closeAllForms()"></div>
+
+    <div id="time-setup-form" class="form-container">
+        <h3>设置可送样时间</h3>
+        <form id="setup-form">
+            <div class="form-group">
+                <label>选择日期:</label>
+                <select id="start-date" required></select>
+            </div>
+            <div class="form-group">
+                <label>开始时间:</label>
+                <select id="start-time" required></select>
+            </div>
+            <div class="form-group">
+                <label>结束时间:</label>
+                <select id="end-time" required></select>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn-cancel" onclick="closeAllForms()">关闭</button>
+                <button type="submit" class="btn-submit">保存设置</button>
+            </div>
+        </form>
+        <div class="windows-list" id="delivery-windows-list">
+        </div>
+    </div>
+
+    <div id="form-container" class="form-container">
+        <h3>填写预约信息</h3>
+        <form id="appointment-form">
+            <input type="hidden" id="selected-day">
+
+            <div class="form-group">
+                <label style="color:#d35400; font-weight:bold;">选择具体送样时间:</label>
+                <select id="selected-time-select" required style="border: 2px solid #3498db; background:#f0f8ff;">
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>您的姓名:</label>
+                <input type="text" id="appointment-name" required placeholder="请输入姓名">
+            </div>
+            <div class="form-group">
+                <label>样品名称:</label>
+                <input type="text" id="sample-name" required placeholder="请输入样品编号">
+            </div>
+            <div class="form-group">
+                <label>实验类型:</label>
+                <select id="experiment-type">
+                    <option value="1H-NMR">1H-NMR</option>
+                    <option value="13C-NMR">13C-NMR</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>氘代溶剂:</label>
+                <select id="solvent">
+                    <option value="氘代氯仿">氘代氯仿</option>
+                    <option value="氘代DMSO">氘代DMSO</option>
+                    <option value="氘代乙醇">氘代乙醇</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn-cancel" onclick="closeAllForms()">取消</button>
+                <button type="submit" class="btn-submit">提交预约</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="export-form" class="form-container">
+        <h3>导出数据</h3>
+        <form id="export-submit">
+            <div class="form-group">
+                <label>开始日期:</label>
+                <select id="export-start-date"></select>
+            </div>
+            <div class="form-group">
+                <label>结束日期:</label>
+                <select id="export-end-date"></select>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn-cancel" onclick="closeAllForms()">关闭</button>
+                <button type="submit" class="btn-submit" style="background:#27ae60;">确认导出</button>
+            </div>
+        </form>
+    </div>
+
+    <script src="//code.bdstatic.com/npm/leancloud-storage@4.12.0/dist/av-min.js"></script>
+    <script src="https://cdn.staticfile.org/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script>
+        // ================= 配置区域 =================
+        // 您提供的密钥已填入
+        const APP_ID = "jt6Yqf8ZW4tGOyTl4ERzk2pu-gzGzoHsz";
+        const APP_KEY = "aXnDzrbd52H839WHEJNDFKmY";
+        const SERVER_URL = "https://jt6yqf8z.lc-cn-n1-shared.com";
+
+        // 初始化 LeanCloud
+        if (typeof AV !== 'undefined') {
+            AV.init({
+                appId: APP_ID,
+                appKey: APP_KEY,
+                serverURL: SERVER_URL
+            });
+        } else {
+            alert("LeanCloud SDK 加载失败，请检查网络！");
+        }
+
+        // 定义数据模型
+        const Availability = AV.Object.extend('Availability');
+        const Samples = AV.Object.extend('Samples');
+
+        // ================= 逻辑区域 =================
+        let currentWeekStart = new Date();
+        const dayNum = currentWeekStart.getDay() || 7;
+        currentWeekStart.setDate(currentWeekStart.getDate() - (dayNum - 1));
+        currentWeekStart.setHours(0, 0, 0, 0);
+
+        const timeslots = Array.from({ length: 48 }, (_, i) => {
+            const h = Math.floor(i / 2);
+            const m = i % 2 === 0 ? '00' : '30';
+            return `${h}:${m}`;
+        });
+
+        let currentWeekKey = "";
+        let deliveryWindows = [];
+        let bookings = {};
+        let availableDates = [];
+
+        let liveQueryAvailability = null;
+        let liveQuerySamples = null;
+
+        function toISODateLocal(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        // --- 核心：获取数据 ---
+        async function fetchWeekData() {
+            currentWeekKey = toISODateLocal(currentWeekStart);
+            console.log("加载周数据:", currentWeekKey);
+
+            // 1. 获取可送样时间设置
+            const queryAvail = new AV.Query('Availability');
+            queryAvail.equalTo('weekKey', currentWeekKey);
+
+            queryAvail.find().then(results => {
+                deliveryWindows = [];
+                results.forEach(obj => {
+                    const data = obj.attributes;
+                    (data.ranges || []).forEach(r => {
+                        deliveryWindows.push({ day: data.day, ...r, objId: obj.id });
+                    });
+                });
+                renderUI();
+                renderWindowsList();
+            }).catch(error => console.error("获取设置失败:", error));
+
+            // 实时监听 (Availability)
+            try {
+                if (liveQueryAvailability) liveQueryAvailability.unsubscribe();
+                queryAvail.subscribe().then(subscription => {
+                    liveQueryAvailability = subscription;
+                    const refresh = () => fetchWeekData();
+                    subscription.on('create', refresh);
+                    subscription.on('update', refresh);
+                    subscription.on('delete', refresh);
+                });
+            } catch (e) { }
+
+            // 2. 获取预约数据
+            const querySamples = new AV.Query('Samples');
+            querySamples.equalTo('weekKey', currentWeekKey);
+
+            querySamples.find().then(results => {
+                bookings = {};
+                results.forEach(obj => {
+                    const data = obj.attributes;
+                    const key = `${data.day} ${data.time}`;
+                    if (!bookings[key]) bookings[key] = [];
+                    bookings[key].push({ id: obj.id, ...data });
+                });
+                renderUI();
+                renderSummaryTable();
+            }).catch(error => console.error("获取预约失败:", error));
+
+            // 实时监听 (Samples)
+            try {
+                if (liveQuerySamples) liveQuerySamples.unsubscribe();
+                querySamples.subscribe().then(subscription => {
+                    liveQuerySamples = subscription;
+                    const refreshSamples = () => {
+                        querySamples.find().then(results => {
+                            bookings = {};
+                            results.forEach(obj => {
+                                const data = obj.attributes;
+                                const key = `${data.day} ${data.time}`;
+                                if (!bookings[key]) bookings[key] = [];
+                                bookings[key].push({ id: obj.id, ...data });
+                            });
+                            renderUI();
+                            renderSummaryTable();
+                        });
+                    };
+                    subscription.on('create', refreshSamples);
+                    subscription.on('update', refreshSamples);
+                    subscription.on('delete', refreshSamples);
+                });
+            } catch (e) { }
+        }
+
+        // --- UI 渲染 (支持合并单元格与详细统计) ---
+        function renderUI() {
+            document.getElementById('week-display').textContent = `当前周：${currentWeekStart.getFullYear()}年${currentWeekStart.getMonth() + 1}月`;
+            availableDates = [];
+
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(currentWeekStart);
+                d.setDate(d.getDate() + i);
+                const ds = toISODateLocal(d);
+                const displayStr = `${d.getMonth() + 1}/${d.getDate()}`;
+                availableDates.push({ id: ds, display: displayStr });
+                document.getElementById(`day${i + 1}`).textContent = displayStr;
+            }
+
+            const tbody = document.querySelector('#schedule-table tbody');
+            tbody.innerHTML = '';
+
+            for (let i = 0; i < timeslots.length; i++) {
+                const time = timeslots[i];
+                const tr = document.createElement('tr');
+
+                // 时间列
+                const tdTime = document.createElement('td');
+                tdTime.textContent = time;
+                tdTime.style.background = '#f8f9fa';
+                tdTime.style.fontSize = '12px';
+                tr.appendChild(tdTime);
+
+                availableDates.forEach(dateObj => {
+                    const dayId = dateObj.id;
+                    // 注意：i < w.endIndex (不包含结束时间点)
+                    const window = deliveryWindows.find(w => w.day === dayId && i >= w.startIndex && i < w.endIndex);
+
+                    if (window) {
+                        if (i === window.startIndex) {
+                            // 起始点：合并单元格
+                            const td = document.createElement('td');
+                            const spanCount = window.endIndex - window.startIndex;
+                            td.rowSpan = spanCount;
+                            td.className = 'selected';
+
+                            // 生成统计文本
+                            const statsHTML = getWindowStatsHTML(dayId, window.startIndex, window.endIndex);
+                            td.innerHTML = statsHTML;
+
+                            // 点击事件：打开预约窗口
+                            td.onclick = () => openBookingForm(dayId, window.startIndex, window.endIndex);
+                            tr.appendChild(td);
+                        }
+                    } else {
+                        // 普通禁用单元格
+                        const td = document.createElement('td');
+                        td.className = 'disabled';
+                        tr.appendChild(td);
+                    }
+                });
+                tbody.appendChild(tr);
+            }
+        }
+
+        // 辅助函数：生成统计文本
+        function getWindowStatsHTML(dayId, startIndex, endIndex) {
+            let total = 0;
+            let counts = { '1H-NMR': 0, '13C-NMR': 0, '其他': 0 };
+
+            for (let idx = startIndex; idx < endIndex; idx++) {
+                const t = timeslots[idx];
+                const key = `${dayId} ${t}`;
+                if (bookings[key]) {
+                    bookings[key].forEach(b => {
+                        total++;
+                        if (b.experimentType === '1H-NMR') counts['1H-NMR']++;
+                        else if (b.experimentType === '13C-NMR') counts['13C-NMR']++;
+                        else counts['其他']++;
+                    });
+                }
+            }
+
+            if (total === 0) return '<div style="color:#2e7d32; font-weight:bold;">可预约</div>';
+
+            let html = `<div style="font-weight:bold; color:#1565c0; margin-bottom:4px;">共 ${total} 个样品</div>`;
+            html += `<div style="font-size:11px; text-align:left; line-height:1.4; padding-left:10px;">`;
+            if (counts['1H-NMR'] > 0) html += `<div>1H: <span style="color:#333">${counts['1H-NMR']}</span></div>`;
+            if (counts['13C-NMR'] > 0) html += `<div style="color:#e65100; font-weight:bold;">13C: ${counts['13C-NMR']}</div>`;
+            if (counts['其他'] > 0) html += `<div style="color:#c2185b; font-weight:bold;">其他: ${counts['其他']}</div>`;
+            html += `</div>`;
+            return html;
+        }
+
+        // --- 交互功能 ---
+
+        // 1. 设置时间段 (管理员)
+        window.openTimeSetupForm = function () {
+            const pwd = prompt("请输入管理员密码:", "");
+            if (pwd !== "8888") {
+                alert("密码错误"); return;
+            }
+            document.getElementById('overlay').style.display = 'block';
+            document.getElementById('time-setup-form').style.display = 'block';
+            populateSelects();
+            renderWindowsList();
+        };
+
+        // 提交设置
+        document.getElementById('setup-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const dayId = document.getElementById('start-date').value;
+            const start = timeslots.indexOf(document.getElementById('start-time').value);
+            const end = timeslots.indexOf(document.getElementById('end-time').value);
+
+            if (start > end) return alert("开始时间不能晚于结束时间");
+
+            const query = new AV.Query('Availability');
+            query.equalTo('weekKey', currentWeekKey);
+            query.equalTo('day', dayId);
+
+            try {
+                const result = await query.first();
+                let record;
+                let ranges = [];
+
+                if (result) {
+                    record = result;
+                    ranges = result.get('ranges') || [];
+                } else {
+                    record = new Availability();
+                    record.set('weekKey', currentWeekKey);
+                    record.set('day', dayId);
+                }
+
+                ranges.push({ startIndex: start, endIndex: end });
+                record.set('ranges', ranges);
+
+                await record.save();
+                alert("设置成功！");
+                closeAllForms();
+                fetchWeekData();
+            } catch (error) {
+                alert("保存失败: " + error.message);
+                console.error(error);
+            }
+        });
+
+        // 渲染已设置列表
+        function renderWindowsList() {
+            const list = document.getElementById('delivery-windows-list');
+            list.innerHTML = '';
+            const currentDays = new Set(availableDates.map(d => d.id));
+            const wins = deliveryWindows.filter(w => currentDays.has(w.day));
+
+            if (wins.length === 0) list.innerHTML = '<div style="color:#999;text-align:center;">暂无设置</div>';
+
+            wins.forEach(w => {
+                const div = document.createElement('div');
+                div.className = 'window-item';
+                div.innerHTML = `
+                    <span>${w.day} ${timeslots[w.startIndex]} - ${timeslots[w.endIndex]}</span>
+                    <button class="btn-danger" onclick="deleteWindow('${w.objId}', ${w.startIndex}, ${w.endIndex})">删除</button>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        window.deleteWindow = async function (objId, start, end) {
+            if (!confirm("确认删除？这将删除该时段设置。")) return;
+            try {
+                const obj = AV.Object.createWithoutData('Availability', objId);
+                await obj.fetch();
+                let ranges = obj.get('ranges') || [];
+                ranges = ranges.filter(r => !(r.startIndex === start && r.endIndex === end));
+
+                if (ranges.length === 0) {
+                    await obj.destroy();
+                } else {
+                    obj.set('ranges', ranges);
+                    await obj.save();
+                }
+
+                renderWindowsList();
+                fetchWeekData();
+            } catch (e) { alert("删除失败"); }
+        };
+
+        // 2. 打开预约窗口 (修复：动态生成时间下拉框)
+        window.openBookingForm = function (dayId, rangeStart, rangeEnd) {
+            document.getElementById('overlay').style.display = 'block';
+            document.getElementById('form-container').style.display = 'block';
+            document.getElementById('selected-day').value = dayId;
+
+            // 动态生成时间选项
+            const select = document.getElementById('selected-time-select');
+            select.innerHTML = '';
+
+            for (let i = rangeStart; i < rangeEnd; i++) {
+                const t = timeslots[i];
+                const opt = document.createElement('option');
+                opt.value = t;
+                opt.textContent = t;
+                select.appendChild(opt);
+            }
+        };
+
+        // 3. 提交预约 (修复：增加监听器并支持下拉框)
+        document.getElementById('appointment-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const sample = new Samples();
+            sample.set('weekKey', currentWeekKey);
+            sample.set('day', document.getElementById('selected-day').value);
+
+            // 获取下拉框的具体时间
+            sample.set('time', document.getElementById('selected-time-select').value);
+
+            sample.set('appointmentName', document.getElementById('appointment-name').value);
+            sample.set('sampleName', document.getElementById('sample-name').value);
+            sample.set('experimentType', document.getElementById('experiment-type').value);
+            sample.set('solvent', document.getElementById('solvent').value);
+
+            try {
+                await sample.save();
+                alert("预约成功！");
+                document.getElementById('appointment-form').reset();
+                closeAllForms();
+                fetchWeekData();
+            } catch (error) {
+                alert("预约失败: " + error.message);
+                console.error(error);
+            }
+        });
+
+        // 4. 汇总表与删除
+        function renderSummaryTable() {
+            const tbody = document.getElementById('sample-info-body');
+            tbody.innerHTML = '';
+
+            let list = [];
+            Object.values(bookings).flat().forEach(b => list.push(b));
+            list.sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time));
+
+            list.forEach(b => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${b.sampleName}</td>
+                    <td>${b.solvent}</td>
+                    <td>${b.experimentType}</td>
+                    <td>${b.appointmentName}</td>
+                    <td>${b.day} ${b.time}</td>
+                    <td><button class="btn-danger" onclick="deleteBooking('${b.id}')">删除</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.deleteBooking = async function (id) {
+            if (!confirm("确认删除此预约？")) return;
+            try {
+                const todo = AV.Object.createWithoutData('Samples', id);
+                await todo.destroy();
+                fetchWeekData();
+            } catch (e) { alert("删除失败"); }
+        };
+
+        // 5. 导出 Excel
+        window.openExportForm = function () {
+            document.getElementById('overlay').style.display = 'block';
+            document.getElementById('export-form').style.display = 'block';
+            const s = document.getElementById('export-start-date');
+            const e = document.getElementById('export-end-date');
+            s.innerHTML = ''; e.innerHTML = '';
+            availableDates.forEach(d => {
+                s.add(new Option(d.id, d.id));
+                e.add(new Option(d.id, d.id));
+            });
+        };
+
+        document.getElementById('export-submit').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const s = document.getElementById('export-start-date').value;
+            const end = document.getElementById('export-end-date').value;
+
+            let rows = [];
+            Object.values(bookings).flat().forEach(b => {
+                if (b.day >= s && b.day <= end) {
+                    rows.push({
+                        "日期": b.day,
+                        "时间": b.time,
+                        "姓名": b.appointmentName,
+                        "样品": b.sampleName,
+                        "实验": b.experimentType,
+                        "溶剂": b.solvent
+                    });
+                }
+            });
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "预约表");
+            XLSX.writeFile(wb, "核磁预约数据.xlsx");
+            closeAllForms();
+        });
+
+        // 工具函数
+        window.changeWeek = function (offset) {
+            currentWeekStart.setDate(currentWeekStart.getDate() + offset * 7);
+            fetchWeekData();
+        };
+
+        window.closeAllForms = function () {
+            document.querySelectorAll('.form-container').forEach(el => el.style.display = 'none');
+            document.getElementById('overlay').style.display = 'none';
+        };
+
+        function populateSelects() {
+            const d = document.getElementById('start-date');
+            const s = document.getElementById('start-time');
+            const e = document.getElementById('end-time');
+            d.innerHTML = ''; s.innerHTML = ''; e.innerHTML = '';
+            availableDates.forEach(date => d.add(new Option(date.id, date.id)));
+            timeslots.forEach(t => {
+                s.add(new Option(t, t));
+                e.add(new Option(t, t));
+            });
+        }
+
+        document.getElementById('start-date').addEventListener('focus', populateSelects);
+
+        // 启动
+        fetchWeekData();
+
+    </script>
+</body>
+
+</html>
